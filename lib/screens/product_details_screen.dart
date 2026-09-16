@@ -38,6 +38,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   // widget.product as-is, then fetching the full detail in the background
   // to pick up `related` once it arrives.
   List<Product> _related = [];
+  // For a shopper whose size isn't among the ones listed at all (not just
+  // out of stock) -- typed in and sent along with the WhatsApp enquiry
+  // rather than silently dropped, since the size selector has no chip for
+  // a size the product doesn't carry.
+  final _manualSizeController = TextEditingController();
 
   @override
   void initState() {
@@ -45,6 +50,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     _selectedVariantId = _defaultVariantId();
     _related = widget.product.related;
     if (_related.isEmpty) _loadRelated();
+  }
+
+  @override
+  void dispose() {
+    _manualSizeController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadRelated() async {
@@ -132,10 +143,25 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     if (chosen != null && !chosen.inStock && chosen.canOrder) ...[
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Order in -- ships once restocked from the supplier.',
+                        'Available to Order -- ships once restocked from the supplier.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      "Don't see your size?",
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            letterSpacing: 11 * 0.1,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    TextField(
+                      controller: _manualSizeController,
+                      decoration: const InputDecoration(
+                        hintText: 'Type the size you need, e.g. EUR 46',
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                   ],
                   if (product.description != null && product.description!.isNotEmpty)
@@ -234,8 +260,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       if (chosen.size != null) buffer.writeln('Size: ${chosen.displayLabel}');
       buffer.writeln('SKU: ${chosen.sku}');
       buffer.writeln('Price: ${formatKes(chosen.priceKes)}');
-      if (!chosen.inStock) buffer.writeln('(Currently ordered in from supplier)');
+      if (!chosen.inStock) buffer.writeln('(Available to Order)');
     }
+    final manualSize = _manualSizeController.text.trim();
+    if (manualSize.isNotEmpty) buffer.writeln('Size needed (not listed): $manualSize');
     buffer.writeln('Link: $shareLink');
 
     final whatsappUrl = 'https://wa.me/${ApiConfig.defaultWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}';
