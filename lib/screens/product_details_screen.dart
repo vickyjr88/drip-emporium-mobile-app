@@ -9,6 +9,8 @@ import '../models/cart_line.dart';
 import '../models/product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../services/analytics_navigator.dart';
+import '../services/analytics_service.dart';
 import '../services/cart_lead_service.dart';
 import '../services/shop_repository.dart';
 import 'dart:async';
@@ -50,6 +52,21 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     _selectedVariantId = _defaultVariantId();
     _related = widget.product.related;
     if (_related.isEmpty) _loadRelated();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final variantId = _selectedVariantId;
+      ProductVariant? variant;
+      for (final candidate in widget.product.variants) {
+        if (candidate.id == variantId) {
+          variant = candidate;
+          break;
+        }
+      }
+      context.read<AnalyticsService>().viewItem(
+        widget.product,
+        variant: variant,
+      );
+    });
   }
 
   @override
@@ -59,7 +76,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   Future<void> _loadRelated() async {
-    final full = await context.read<ShopRepository>().fetchProduct(widget.product.slug);
+    final full = await context.read<ShopRepository>().fetchProduct(
+      widget.product.slug,
+    );
     if (mounted && full != null && full.related.isNotEmpty) {
       setState(() => _related = full.related);
     }
@@ -98,7 +117,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final product = widget.product;
     final chosen = _selectedVariant;
     final shareLink = '${ApiConfig.storefrontOrigin}/shop/${product.slug}';
-    final shareText = '${product.name} — ${product.priceLabel(formatKes)} $shareLink';
+    final shareText =
+        '${product.name} — ${product.priceLabel(formatKes)} $shareLink';
 
     return Scaffold(
       appBar: AppBar(
@@ -125,22 +145,30 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name, style: Theme.of(context).textTheme.headlineMedium),
+                  Text(
+                    product.name,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   _PriceRow(product: product, chosen: chosen),
                   const SizedBox(height: AppSpacing.lg),
                   if (product.hasSizes) ...[
-                    Text('SELECT SIZE', style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          letterSpacing: 11 * 0.1,
-                          fontWeight: FontWeight.w700,
-                        )),
+                    Text(
+                      'SELECT SIZE',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        letterSpacing: 11 * 0.1,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.sm),
                     _SizeSelector(
                       product: product,
                       selectedId: _selectedVariantId,
                       onSelect: (id) => setState(() => _selectedVariantId = id),
                     ),
-                    if (chosen != null && !chosen.inStock && chosen.canOrder) ...[
+                    if (chosen != null &&
+                        !chosen.inStock &&
+                        chosen.canOrder) ...[
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         'Available to Order -- ships once restocked from the supplier.',
@@ -151,9 +179,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     Text(
                       "Don't see your size?",
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            letterSpacing: 11 * 0.1,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        letterSpacing: 11 * 0.1,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     TextField(
@@ -164,7 +192,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                   ],
-                  if (product.description != null && product.description!.isNotEmpty)
+                  if (product.description != null &&
+                      product.description!.isNotEmpty)
                     _ExpandableDescription(text: product.description!),
                   const SizedBox(height: AppSpacing.lg),
                   SizedBox(
@@ -195,7 +224,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ),
         decoration: const BoxDecoration(
           color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.line, width: AppSpacing.hairline)),
+          border: Border(
+            top: BorderSide(color: AppColors.line, width: AppSpacing.hairline),
+          ),
         ),
         child: Row(
           children: [
@@ -205,10 +236,19 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 return Container(
                   height: 48,
                   width: 48,
-                  decoration: BoxDecoration(border: Border.all(color: AppColors.line, width: AppSpacing.hairline)),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: AppColors.line,
+                      width: AppSpacing.hairline,
+                    ),
+                  ),
                   child: IconButton(
                     padding: EdgeInsets.zero,
-                    onPressed: () => toggleFavorite(context, product.id),
+                    onPressed: () => toggleFavorite(
+                      context,
+                      product.id,
+                      productName: product.name,
+                    ),
                     icon: Icon(
                       isFavorite ? Icons.favorite : Icons.favorite_border,
                       color: isFavorite ? AppColors.danger : AppColors.royal,
@@ -220,7 +260,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: ElevatedButton(
-                onPressed: chosen == null ? null : () => _addToCart(context, chosen),
+                onPressed: chosen == null
+                    ? null
+                    : () => _addToCart(context, chosen),
                 child: Text(chosen == null ? 'SELECT A SIZE' : 'ADD TO CART'),
               ),
             ),
@@ -231,18 +273,23 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   void _addToCart(BuildContext context, ProductVariant variant) {
-    context.read<CartProvider>().add(CartLine(
-          variantId: variant.id,
-          productSlug: widget.product.slug,
-          name: widget.product.name,
-          size: variant.displayLabel,
-          sku: variant.sku,
-          priceKes: variant.priceKes,
-          imageUrl: widget.product.primaryImageUrl,
-          quantity: 1,
-        ));
+    final line = CartLine(
+      variantId: variant.id,
+      productSlug: widget.product.slug,
+      name: widget.product.name,
+      size: variant.displayLabel,
+      sku: variant.sku,
+      priceKes: variant.priceKes,
+      imageUrl: widget.product.primaryImageUrl,
+      quantity: 1,
+    );
+    context.read<CartProvider>().add(line);
+    context.read<AnalyticsService>().addToCart(line);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${widget.product.name} added to cart!'), duration: const Duration(seconds: 1)),
+      SnackBar(
+        content: Text('${widget.product.name} added to cart!'),
+        duration: const Duration(seconds: 1),
+      ),
     );
   }
 
@@ -254,7 +301,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     // Same real number used everywhere else in the app now -- this screen
     // previously had a different, placeholder number hardcoded
     // (+254712345678), so its WhatsApp button messaged nobody real.
-    final buffer = StringBuffer('Hello, I would like to order the following product:\n');
+    final buffer = StringBuffer(
+      'Hello, I would like to order the following product:\n',
+    );
     buffer.writeln('Product: ${product.name}');
     if (chosen != null) {
       if (chosen.size != null) buffer.writeln('Size: ${chosen.displayLabel}');
@@ -263,22 +312,36 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       if (!chosen.inStock) buffer.writeln('(Available to Order)');
     }
     final manualSize = _manualSizeController.text.trim();
-    if (manualSize.isNotEmpty) buffer.writeln('Size needed (not listed): $manualSize');
+    if (manualSize.isNotEmpty) {
+      buffer.writeln('Size needed (not listed): $manualSize');
+    }
     buffer.writeln('Link: $shareLink');
 
-    final whatsappUrl = 'https://wa.me/${ApiConfig.defaultWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}';
+    final whatsappUrl =
+        'https://wa.me/${ApiConfig.defaultWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}';
 
     // Fire-and-forget analytics -- must never block or fail the actual
     // WhatsApp launch below. Any failure (offline, a dropped request) is
     // swallowed here on purpose: a shopper's WhatsApp tap must work
     // regardless of whether this succeeds.
-    unawaited(context.read<CartLeadService>().recordWhatsAppClick(source: 'product-page').catchError((_) {}));
+    unawaited(
+      context
+          .read<CartLeadService>()
+          .recordWhatsAppClick(source: 'product-page')
+          .catchError((_) {}),
+    );
+    context.read<AnalyticsService>().whatsappClick('product-page');
 
     if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
       await launchUrl(Uri.parse(whatsappUrl));
     } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not launch WhatsApp. Please ensure it is installed.'), backgroundColor: AppColors.danger),
+        const SnackBar(
+          content: Text(
+            'Could not launch WhatsApp. Please ensure it is installed.',
+          ),
+          backgroundColor: AppColors.danger,
+        ),
       );
     }
   }
@@ -303,7 +366,11 @@ class _ImageCarouselState extends State<_ImageCarousel> {
         height: 340,
         color: AppColors.de050,
         alignment: Alignment.center,
-        child: const Icon(Icons.image_not_supported_outlined, size: 64, color: AppColors.de300),
+        child: const Icon(
+          Icons.image_not_supported_outlined,
+          size: 64,
+          color: AppColors.de300,
+        ),
       );
     }
 
@@ -326,8 +393,15 @@ class _ImageCarouselState extends State<_ImageCarousel> {
                   imageUrl: url,
                   fit: BoxFit.cover,
                   width: double.infinity,
-                  placeholder: (context, url) => const Center(child: CircularProgressIndicator()),
-                  errorWidget: (context, url, error) => const Center(child: Icon(Icons.broken_image_outlined, size: 64, color: AppColors.de300)),
+                  placeholder: (context, url) =>
+                      const Center(child: CircularProgressIndicator()),
+                  errorWidget: (context, url, error) => const Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      size: 64,
+                      color: AppColors.de300,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -343,7 +417,9 @@ class _ImageCarouselState extends State<_ImageCarousel> {
                   width: 8,
                   height: 8,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
-                  color: _index == entry.key ? AppColors.royal : AppColors.de200,
+                  color: _index == entry.key
+                      ? AppColors.royal
+                      : AppColors.de200,
                 );
               }).toList(),
             ),
@@ -361,7 +437,9 @@ class _PriceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final priceText = chosen != null ? formatKes(chosen!.priceKes) : product.priceLabel(formatKes);
+    final priceText = chosen != null
+        ? formatKes(chosen!.priceKes)
+        : product.priceLabel(formatKes);
     final wasPrice = chosen?.wasPriceKes;
     final retailPrice = chosen?.retailPriceKes;
 
@@ -371,15 +449,17 @@ class _PriceRow extends StatelessWidget {
       children: [
         Text(
           priceText,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(color: AppColors.royal),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(color: AppColors.royal),
         ),
         if (wasPrice != null)
           Text(
             formatKes(wasPrice),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  decoration: TextDecoration.lineThrough,
-                  color: AppColors.muted,
-                ),
+              decoration: TextDecoration.lineThrough,
+              color: AppColors.muted,
+            ),
           ),
         // Only ever present for a logged-in reseller/wholesale customer --
         // a retail shopper or guest never sees this.
@@ -394,7 +474,11 @@ class _PriceRow extends StatelessWidget {
 }
 
 class _SizeSelector extends StatelessWidget {
-  const _SizeSelector({required this.product, required this.selectedId, required this.onSelect});
+  const _SizeSelector({
+    required this.product,
+    required this.selectedId,
+    required this.onSelect,
+  });
 
   final Product product;
   final String? selectedId;
@@ -416,7 +500,12 @@ class _SizeSelector extends StatelessWidget {
           selected: selected,
           onSelected: variant.canOrder ? (_) => onSelect(variant.id) : null,
           backgroundColor: orderIn ? AppColors.surface : null,
-          side: orderIn ? const BorderSide(color: AppColors.de300, width: AppSpacing.hairline) : null,
+          side: orderIn
+              ? const BorderSide(
+                  color: AppColors.de300,
+                  width: AppSpacing.hairline,
+                )
+              : null,
         );
       }).toList(),
     );
@@ -453,9 +542,9 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
             child: Text(
               _expanded ? 'SHOW LESS' : 'READ MORE',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: AppColors.royal,
-                    fontWeight: FontWeight.w700,
-                  ),
+                color: AppColors.royal,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),
@@ -475,7 +564,12 @@ class _RelatedProducts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -486,8 +580,10 @@ class _RelatedProducts extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: products.length,
-              separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
-              itemBuilder: (context, index) => _RelatedProductCard(product: products[index]),
+              separatorBuilder: (context, index) =>
+                  const SizedBox(width: AppSpacing.md),
+              itemBuilder: (context, index) =>
+                  _RelatedProductCard(product: products[index]),
             ),
           ),
         ],
@@ -512,11 +608,19 @@ class _RelatedProductCard extends StatelessWidget {
           onTap: () {
             Navigator.pushReplacement(
               context,
-              MaterialPageRoute(builder: (context) => ProductDetailsScreen(product: product)),
+              appRoute(
+                '/app/product/${product.slug}',
+                (context) => ProductDetailsScreen(product: product),
+              ),
             );
           },
           child: Container(
-            decoration: BoxDecoration(border: Border.all(color: AppColors.line, width: AppSpacing.hairline)),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: AppColors.line,
+                width: AppSpacing.hairline,
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -526,10 +630,14 @@ class _RelatedProductCard extends StatelessWidget {
                       ? CachedNetworkImage(
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(color: AppColors.de050),
+                          placeholder: (context, url) =>
+                              Container(color: AppColors.de050),
                           errorWidget: (context, url, error) => Container(
                             color: AppColors.de050,
-                            child: const Icon(Icons.broken_image_outlined, color: AppColors.muted),
+                            child: const Icon(
+                              Icons.broken_image_outlined,
+                              color: AppColors.muted,
+                            ),
                           ),
                         )
                       : Container(color: AppColors.de050),
@@ -541,13 +649,18 @@ class _RelatedProductCard extends StatelessWidget {
                     children: [
                       Text(
                         product.name,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         product.priceLabel(formatKes),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.royal, fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.royal,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),

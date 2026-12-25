@@ -8,6 +8,8 @@ import '../models/product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/products_provider.dart';
+import '../services/analytics_navigator.dart';
+import '../services/analytics_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/cart_icon_button.dart';
@@ -83,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const SettingsScreen()),
+                appRoute('/app/settings', (context) => const SettingsScreen()),
               );
             },
           ),
@@ -134,7 +136,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           padding: const EdgeInsets.only(right: AppSpacing.xs),
                           child: ChoiceChip(
                             label: const Text('All'),
-                            selected: products.selectedCategory == null && !products.featuredOnly,
+                            selected:
+                                products.selectedCategory == null &&
+                                !products.featuredOnly,
                             onSelected: (selected) {
                               if (selected) products.setCategory(null);
                             },
@@ -146,7 +150,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             avatar: const Icon(Icons.star, size: 16),
                             label: const Text('Featured'),
                             selected: products.featuredOnly,
-                            onSelected: (selected) => products.setFeaturedOnly(selected),
+                            onSelected: (selected) =>
+                                products.setFeaturedOnly(selected),
                           ),
                         ),
                         ...products.categories.map((category) {
@@ -281,8 +286,9 @@ class _ProductCard extends StatelessWidget {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => ProductDetailsScreen(product: product),
+              appRoute(
+                '/app/product/${product.slug}',
+                (context) => ProductDetailsScreen(product: product),
               ),
             );
           },
@@ -351,8 +357,11 @@ class _ProductCard extends StatelessWidget {
                             color: isFavorite
                                 ? AppColors.danger
                                 : AppColors.ink,
-                            onPressed: () =>
-                                toggleFavorite(context, product.id),
+                            onPressed: () => toggleFavorite(
+                              context,
+                              product.id,
+                              productName: product.name,
+                            ),
                           );
                         },
                       ),
@@ -455,18 +464,18 @@ class _ProductCard extends StatelessWidget {
       (variant) => variant.canOrder,
       orElse: () => product.variants.first,
     );
-    context.read<CartProvider>().add(
-      CartLine(
-        variantId: variant.id,
-        productSlug: product.slug,
-        name: product.name,
-        size: variant.displayLabel,
-        sku: variant.sku,
-        priceKes: variant.priceKes,
-        imageUrl: product.primaryImageUrl,
-        quantity: 1,
-      ),
+    final line = CartLine(
+      variantId: variant.id,
+      productSlug: product.slug,
+      name: product.name,
+      size: variant.displayLabel,
+      sku: variant.sku,
+      priceKes: variant.priceKes,
+      imageUrl: product.primaryImageUrl,
+      quantity: 1,
     );
+    context.read<CartProvider>().add(line);
+    context.read<AnalyticsService>().addToCart(line);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${product.name} added to cart!'),

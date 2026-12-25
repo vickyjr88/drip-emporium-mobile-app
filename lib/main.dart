@@ -14,11 +14,15 @@ import 'package:drip_emporium/services/shop_repository.dart';
 import 'package:drip_emporium/services/checkout_repository.dart';
 import 'package:drip_emporium/services/favorites_repository.dart';
 import 'package:drip_emporium/services/cart_lead_service.dart';
+import 'package:drip_emporium/services/analytics_service.dart';
+import 'package:drip_emporium/services/analytics_navigator.dart';
+import 'package:drip_emporium/services/firebase_bootstrap.dart';
 import 'package:drip_emporium/providers/customer_auth_provider.dart';
 import 'package:drip_emporium/theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final firebase = await startFirebase();
 
   // CustomerAuthProvider is constructed first so its tokenSupplier can be
   // wired into the ApiClient every later repository will share.
@@ -33,19 +37,27 @@ void main() async {
   final checkoutRepository = CheckoutRepository(apiClient);
   final favoritesRepository = FavoritesRepository(apiClient);
   final cartLeadService = CartLeadService(apiClient);
+  final analytics = AnalyticsService(
+    firebaseLogger: firebase.ready ? logFirebaseEvent : null,
+  );
+  final messaging = firebase.messaging;
 
   runApp(
     MultiProvider(
       // Use MultiProvider for multiple providers
       providers: [
+        Provider.value(value: analytics),
+        if (messaging != null) Provider.value(value: messaging),
         ChangeNotifierProvider(
-          create: (context) => ProductsProvider(shopRepository),
+          create: (context) =>
+              ProductsProvider(shopRepository, analytics: analytics),
         ),
         ChangeNotifierProvider(
           create: (context) => CartProvider(),
         ), // New provider
         ChangeNotifierProvider(
-          create: (context) => FavoritesProvider(favoritesRepository, customerAuth),
+          create: (context) =>
+              FavoritesProvider(favoritesRepository, customerAuth),
         ),
         ChangeNotifierProvider.value(value: customerAuth),
         Provider.value(value: shopRepository),
@@ -54,14 +66,17 @@ void main() async {
         Provider.value(value: cartLeadService),
         Provider.value(value: customerApi),
       ],
-      child: const MyApp(),
+      child: MyApp(analytics: analytics, messaging: messaging),
     ),
   );
 }
 
 class MyApp extends StatefulWidget {
   // Changed to StatefulWidget
-  const MyApp({super.key});
+  const MyApp({super.key, this.analytics, this.messaging});
+
+  final AnalyticsService? analytics;
+  final PushMessaging? messaging;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -70,10 +85,15 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
+  AnalyticsNavigatorObserver? _analyticsObserver;
 
   @override
   void initState() {
     super.initState();
+    final analytics = widget.analytics;
+    if (analytics != null) {
+      _analyticsObserver = AnalyticsNavigatorObserver(analytics);
+    }
     _initAppLinks();
   }
 
@@ -120,10 +140,13 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
+    final observer = _analyticsObserver;
     return MaterialApp(
       title: 'Drip Emporium',
       theme: AppTheme.light,
       themeMode: ThemeMode.light,
+      scaffoldMessengerKey: widget.messaging?.messengerKey,
+      navigatorObservers: [if (observer != null) observer],
       home: const BottomNavBarScreen(),
     );
   }

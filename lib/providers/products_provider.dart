@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../models/shop_category.dart';
+import '../services/analytics_service.dart';
 import '../services/shop_repository.dart';
 
 /// The product grid's state, rewritten against the real API.
@@ -13,13 +14,16 @@ import '../services/shop_repository.dart';
 /// that was often not even a member of the set of values actually present.
 /// The real API has no such field to filter on.
 class ProductsProvider with ChangeNotifier {
-  ProductsProvider(this._repository);
+  ProductsProvider(this._repository, {AnalyticsService? analytics})
+    : _analytics = analytics;
 
   final ShopRepository _repository;
+  final AnalyticsService? _analytics;
 
   List<Product> _products = [];
   List<ShopCategory> _categories = [];
   bool _isLoading = false;
+
   /// Distinguished from "no results for this filter" -- conflating the two
   /// is exactly how the original bug went unnoticed for so long. Null means
   /// the last fetch succeeded (whether or not it returned any products).
@@ -87,7 +91,11 @@ class ProductsProvider with ChangeNotifier {
   void setSearch(String query) {
     _search = query.trim();
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), _fetchProducts);
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      final term = _search;
+      _fetchProducts();
+      if (term.isNotEmpty) _analytics?.search(term);
+    });
   }
 
   /// A category tap should feel instant -- no debounce.

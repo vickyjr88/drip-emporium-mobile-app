@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/customer_auth_provider.dart';
 import '../services/api_client.dart';
+import '../services/analytics_navigator.dart';
 import '../services/customer_api.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -62,14 +63,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
       await authProvider.refresh();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved successfully!')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile saved successfully!')),
+      );
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message), backgroundColor: AppColors.danger));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to save profile. Check your connection and try again.'), backgroundColor: AppColors.danger),
+        const SnackBar(
+          content: Text(
+            'Failed to save profile. Check your connection and try again.',
+          ),
+          backgroundColor: AppColors.danger,
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -83,8 +96,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: const Text('Log out?'),
         content: const Text('You can sign back in any time.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('CANCEL')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('LOG OUT')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('CANCEL'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('LOG OUT'),
+          ),
         ],
       ),
     );
@@ -111,7 +130,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         appBar: AppBar(title: const Text('Account')),
         body: Center(
           child: ElevatedButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LoginScreen())),
+            onPressed: () => Navigator.push(
+              context,
+              appRoute('/app/login', (context) => const LoginScreen()),
+            ),
             child: const Text('SIGN IN'),
           ),
         ),
@@ -130,7 +152,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 backgroundColor: AppColors.royal,
                 child: Text(
                   _initials(customer.firstName, customer.lastName),
-                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -138,8 +164,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${customer.firstName} ${customer.lastName}'.trim(), style: Theme.of(context).textTheme.titleMedium),
-                    Text(customer.email, style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      '${customer.firstName} ${customer.lastName}'.trim(),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      customer.email,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),
@@ -147,28 +179,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: AppSpacing.xl),
           Container(
-            decoration: BoxDecoration(border: Border.all(color: AppColors.line, width: AppSpacing.hairline)),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: AppColors.line,
+                width: AppSpacing.hairline,
+              ),
+            ),
             child: Column(
               children: [
                 ListTile(
                   leading: const Icon(Icons.receipt_long_outlined),
                   title: const Text('Your Orders'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const OrdersScreen())),
+                  onTap: () => Navigator.push(
+                    context,
+                    appRoute('/app/orders', (context) => const OrdersScreen()),
+                  ),
                 ),
                 const Divider(height: AppSpacing.hairline),
                 ListTile(
                   leading: const Icon(Icons.favorite_border),
                   title: const Text('Favorites'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const FavoritesScreen())),
+                  onTap: () => Navigator.push(
+                    context,
+                    appRoute(
+                      '/app/favorites',
+                      (context) => const FavoritesScreen(),
+                    ),
+                  ),
                 ),
                 const Divider(height: AppSpacing.hairline),
                 ListTile(
                   leading: const Icon(Icons.settings_outlined),
                   title: const Text('Settings'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SettingsScreen())),
+                  onTap: () => Navigator.push(
+                    context,
+                    appRoute(
+                      '/app/settings',
+                      (context) => const SettingsScreen(),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -179,7 +231,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('EDIT DETAILS', style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 11 * 0.1)),
+                Text(
+                  'EDIT DETAILS',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(letterSpacing: 11 * 0.1),
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   initialValue: customer.email,
@@ -187,25 +244,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   readOnly: true,
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Row(children: [
-                  Expanded(child: TextFormField(
-                    controller: _firstNameController,
-                    decoration: const InputDecoration(labelText: 'First name'),
-                    validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
-                  )),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(child: TextFormField(
-                    controller: _lastNameController,
-                    decoration: const InputDecoration(labelText: 'Last name'),
-                    validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
-                  )),
-                ]),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _firstNameController,
+                        decoration: const InputDecoration(
+                          labelText: 'First name',
+                        ),
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty)
+                            ? 'Required'
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _lastNameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Last name',
+                        ),
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty)
+                            ? 'Required'
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   controller: _phoneController,
                   decoration: const InputDecoration(labelText: 'Phone'),
                   keyboardType: TextInputType.phone,
-                  validator: (value) => (value == null || value.trim().isEmpty) ? 'Please enter your phone number' : null,
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Please enter your phone number'
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SizedBox(
@@ -213,7 +288,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: ElevatedButton(
                     onPressed: _saving ? null : _save,
                     child: _saving
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
                         : const Text('SAVE PROFILE'),
                   ),
                 ),
@@ -227,7 +309,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onPressed: _confirmLogout,
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.danger, width: AppSpacing.hairline),
+                side: const BorderSide(
+                  color: AppColors.danger,
+                  width: AppSpacing.hairline,
+                ),
               ),
               icon: const Icon(Icons.logout, size: 18),
               label: const Text('LOG OUT'),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/customer_auth_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../services/analytics_navigator.dart';
+import '../services/analytics_service.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -37,19 +39,35 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
-      await context.read<CustomerAuthProvider>().login(_emailController.text.trim(), _passwordController.text);
+      await context.read<CustomerAuthProvider>().login(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
       // Favorites has no listener on auth state changes (ChangeNotifier has
       // no cross-notifier wiring primitive) -- refreshed explicitly here so
       // a just-logged-in customer's favorites appear immediately.
-      if (mounted) await context.read<FavoritesProvider>().refresh();
+      if (mounted) {
+        context.read<AnalyticsService>().login();
+        await context.read<FavoritesProvider>().refresh();
+      }
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message), backgroundColor: AppColors.danger));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not sign in. Check your connection and try again.'), backgroundColor: AppColors.danger),
+        const SnackBar(
+          content: Text(
+            'Could not sign in. Check your connection and try again.',
+          ),
+          backgroundColor: AppColors.danger,
+        ),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -73,7 +91,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _emailController,
                   decoration: const InputDecoration(labelText: 'Email'),
                   keyboardType: TextInputType.emailAddress,
-                  validator: (value) => (value == null || value.isEmpty) ? 'Please enter your email' : null,
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? 'Please enter your email'
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
@@ -81,12 +101,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: InputDecoration(
                     labelText: 'Password',
                     suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
                   obscureText: _obscurePassword,
-                  validator: (value) => (value == null || value.isEmpty) ? 'Please enter your password' : null,
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? 'Please enter your password'
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SizedBox(
@@ -94,21 +121,38 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: ElevatedButton(
                     onPressed: _submitting ? null : _login,
                     child: _submitting
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
                         : const Text('LOGIN'),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextButton(
                   onPressed: () {
-                    Navigator.of(context).push(MaterialPageRoute(builder: (context) => const ForgotPasswordScreen()));
+                    Navigator.of(context).push(
+                      appRoute(
+                        '/app/forgot-password',
+                        (context) => const ForgotPasswordScreen(),
+                      ),
+                    );
                   },
                   child: const Text('Forgot Password?'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 TextButton(
                   onPressed: () {
-                    Navigator.of(context).push(MaterialPageRoute(builder: (context) => const SignUpScreen()));
+                    Navigator.of(context).push(
+                      appRoute(
+                        '/app/signup',
+                        (context) => const SignUpScreen(),
+                      ),
+                    );
                   },
                   child: const Text('Don\'t have an account? Sign up'),
                 ),

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/api_config.dart';
 import '../providers/cart_provider.dart';
+import '../services/analytics_service.dart';
 import '../theme/app_colors.dart';
 import 'cart_screen.dart';
 import 'favorites_screen.dart';
@@ -27,8 +28,31 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     ProfileScreen(),
   ];
 
+  static const _tabScreens = <(String, String)>[
+    ('Home', '/app/home'),
+    ('Cart', '/app/cart'),
+    ('Favorites', '/app/favorites'),
+    ('Account', '/app/account'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _logTab(0));
+  }
+
   void _onItemTapped(int index) {
+    if (index == _selectedIndex) return;
     setState(() => _selectedIndex = index);
+    _logTab(index);
+  }
+
+  void _logTab(int index) {
+    final tab = _tabScreens[index];
+    context.read<AnalyticsService>().screen(
+      tab.$1,
+      location: '${ApiConfig.storefrontOrigin}${tab.$2}',
+    );
   }
 
   Future<void> _launchWhatsApp() async {
@@ -66,12 +90,15 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     );
 
     if (confirmed == true) {
+      if (mounted) context.read<AnalyticsService>().whatsappClick('float');
       if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
         await launchUrl(Uri.parse(whatsappUrl));
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not launch WhatsApp. Please ensure it is installed.'),
+            content: Text(
+              'Could not launch WhatsApp. Please ensure it is installed.',
+            ),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -98,7 +125,11 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
           : null,
       bottomNavigationBar: BottomNavigationBar(
         items: [
-          const BottomNavigationBarItem(icon: Icon(Icons.home_outlined), activeIcon: Icon(Icons.home), label: 'Home'),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
           BottomNavigationBarItem(
             icon: Consumer<CartProvider>(
               builder: (context, cart, child) => Badge.count(
@@ -116,8 +147,16 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
             ),
             label: 'Cart',
           ),
-          const BottomNavigationBarItem(icon: Icon(Icons.favorite_border), activeIcon: Icon(Icons.favorite), label: 'Favorites'),
-          const BottomNavigationBarItem(icon: Icon(Icons.person_outline), activeIcon: Icon(Icons.person), label: 'Account'),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.favorite_border),
+            activeIcon: Icon(Icons.favorite),
+            label: 'Favorites',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            activeIcon: Icon(Icons.person),
+            label: 'Account',
+          ),
         ],
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/customer_auth_provider.dart';
+import '../services/analytics_service.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -42,22 +43,35 @@ class _SignUpScreenState extends State<SignUpScreen> {
     setState(() => _submitting = true);
     try {
       await context.read<CustomerAuthProvider>().signup(
-            firstName: _firstNameController.text.trim(),
-            lastName: _lastNameController.text.trim(),
-            email: _emailController.text.trim(),
-            phone: _phoneController.text.trim(),
-            password: _passwordController.text,
-          );
+        firstName: _firstNameController.text.trim(),
+        lastName: _lastNameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _phoneController.text.trim(),
+        password: _passwordController.text,
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signed up successfully!')));
+      context.read<AnalyticsService>().signUp();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Signed up successfully!')));
       Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message), backgroundColor: AppColors.danger));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not sign up. Check your connection and try again.'), backgroundColor: AppColors.danger),
+        const SnackBar(
+          content: Text(
+            'Could not sign up. Check your connection and try again.',
+          ),
+          backgroundColor: AppColors.danger,
+        ),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -77,32 +91,55 @@ class _SignUpScreenState extends State<SignUpScreen> {
               children: [
                 const AuthBrandingHeader(),
                 const SizedBox(height: AppSpacing.xxl),
-                Row(children: [
-                  Expanded(child: TextFormField(
-                    controller: _firstNameController,
-                    decoration: const InputDecoration(labelText: 'First name'),
-                    validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
-                  )),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(child: TextFormField(
-                    controller: _lastNameController,
-                    decoration: const InputDecoration(labelText: 'Last name'),
-                    validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
-                  )),
-                ]),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _firstNameController,
+                        decoration: const InputDecoration(
+                          labelText: 'First name',
+                        ),
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty)
+                            ? 'Required'
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _lastNameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Last name',
+                        ),
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty)
+                            ? 'Required'
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   controller: _emailController,
                   decoration: const InputDecoration(labelText: 'Email'),
                   keyboardType: TextInputType.emailAddress,
-                  validator: (value) => (value == null || !value.contains('@')) ? 'Enter a valid email' : null,
+                  validator: (value) => (value == null || !value.contains('@'))
+                      ? 'Enter a valid email'
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   controller: _phoneController,
-                  decoration: const InputDecoration(labelText: 'Phone (e.g. +254...)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Phone (e.g. +254...)',
+                  ),
                   keyboardType: TextInputType.phone,
-                  validator: (value) => (value == null || value.trim().length < 9) ? 'Enter a valid phone number' : null,
+                  validator: (value) =>
+                      (value == null || value.trim().length < 9)
+                      ? 'Enter a valid phone number'
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
@@ -110,12 +147,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   decoration: InputDecoration(
                     labelText: 'Password',
                     suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
                   obscureText: _obscurePassword,
-                  validator: (value) => (value == null || value.length < 8) ? 'At least 8 characters' : null,
+                  validator: (value) => (value == null || value.length < 8)
+                      ? 'At least 8 characters'
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SizedBox(
@@ -123,7 +167,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   child: ElevatedButton(
                     onPressed: _submitting ? null : _signUp,
                     child: _submitting
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
                         : const Text('SIGN UP'),
                   ),
                 ),

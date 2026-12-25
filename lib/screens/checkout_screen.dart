@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../models/cart_line.dart';
 import '../providers/cart_provider.dart';
 import '../providers/customer_auth_provider.dart';
+import '../services/analytics_navigator.dart';
+import '../services/analytics_service.dart';
 import '../services/api_client.dart';
 import '../services/cart_lead_service.dart';
 import '../services/checkout_repository.dart';
@@ -81,7 +83,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   void _scheduleAbandonedCartSync() {
     _abandonedCartDebounce?.cancel();
-    _abandonedCartDebounce = Timer(const Duration(seconds: 2), _syncAbandonedCart);
+    _abandonedCartDebounce = Timer(
+      const Duration(seconds: 2),
+      _syncAbandonedCart,
+    );
   }
 
   void _syncAbandonedCart() {
@@ -93,16 +98,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final email = _emailController.text.trim();
     if (phone.isEmpty && email.isEmpty) return;
 
-    final name = '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim();
-    unawaited(context.read<CartLeadService>().syncAbandoned(
-          lines: cart.lines,
-          customerName: name.isEmpty ? null : name,
-          customerPhone: phone.isEmpty ? null : phone,
-          customerEmail: email.isEmpty ? null : email,
-          shippingAddress: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
-        ).catchError((_) {
-          // Best-effort: a shopper's checkout must never depend on this.
-        }));
+    final name =
+        '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
+            .trim();
+    unawaited(
+      context
+          .read<CartLeadService>()
+          .syncAbandoned(
+            lines: cart.lines,
+            customerName: name.isEmpty ? null : name,
+            customerPhone: phone.isEmpty ? null : phone,
+            customerEmail: email.isEmpty ? null : email,
+            shippingAddress: _addressController.text.trim().isEmpty
+                ? null
+                : _addressController.text.trim(),
+          )
+          .catchError((_) {
+            // Best-effort: a shopper's checkout must never depend on this.
+          }),
+    );
   }
 
   @override
@@ -124,12 +138,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final repository = context.read<CheckoutRepository>();
       final session = await repository.startCheckout(
-        lines: lines.map((line) => CheckoutLine(variantId: line.variantId, quantity: line.quantity)).toList(),
+        lines: lines
+            .map(
+              (line) => CheckoutLine(
+                variantId: line.variantId,
+                quantity: line.quantity,
+              ),
+            )
+            .toList(),
         firstName: _firstNameController.text.trim(),
         lastName: _lastNameController.text.trim(),
         email: _emailController.text.trim(),
         phone: _phoneController.text.trim(),
-        shippingAddress: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
+        shippingAddress: _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
         password: _createAccount ? _passwordController.text : null,
       );
 
@@ -139,7 +162,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // payment sheet with nothing charged. Only a confirmed `paid` result
       // (see below) clears it.
       final reference = await Navigator.of(context).push<String?>(
-        MaterialPageRoute(builder: (_) => PaymentWebViewScreen(authorizationUrl: session.authorizationUrl)),
+        appRoute(
+          '/app/payment',
+          (_) =>
+              PaymentWebViewScreen(authorizationUrl: session.authorizationUrl),
+        ),
       );
 
       if (!mounted) return;
@@ -154,6 +181,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
 
       if (result.paid) {
+        context.read<AnalyticsService>().purchase(
+          transactionId: result.orderNumber,
+          value: session.total,
+          lines: lines,
+        );
         context.read<CartProvider>().clear();
         _showResultAndClose(orderNumber: result.orderNumber, paid: true);
       } else {
@@ -163,12 +195,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message), backgroundColor: AppColors.danger));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Something went wrong. Check your connection and try again.'), backgroundColor: AppColors.danger),
+        const SnackBar(
+          content: Text(
+            'Something went wrong. Check your connection and try again.',
+          ),
+          backgroundColor: AppColors.danger,
+        ),
       );
     }
   }
@@ -179,9 +221,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text(paid ? 'Order confirmed' : 'Payment not completed'),
-        content: Text(paid
-            ? 'Order $orderNumber is paid. Thank you!'
-            : 'Order $orderNumber was not paid. You can try again from your cart.'),
+        content: Text(
+          paid
+              ? 'Order $orderNumber is paid. Thank you!'
+              : 'Order $orderNumber was not paid. You can try again from your cart.',
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -213,21 +257,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
                   color: AppColors.warning.withValues(alpha: 0.08),
-                  border: Border.all(color: AppColors.warning, width: AppSpacing.hairline),
+                  border: Border.all(
+                    color: AppColors.warning,
+                    width: AppSpacing.hairline,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Online payment is temporarily unavailable.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.warning, fontWeight: FontWeight.w700),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.warning,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        onPressed: () => buyCartViaWhatsApp(context, cart.lines),
-                        style: OutlinedButton.styleFrom(foregroundColor: AppColors.go, side: const BorderSide(color: AppColors.go)),
+                        onPressed: () => buyCartViaWhatsApp(
+                          context,
+                          cart.lines,
+                          source: 'checkout',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.go,
+                          side: const BorderSide(color: AppColors.go),
+                        ),
                         icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
                         label: const Text('MESSAGE US ON WHATSAPP'),
                       ),
@@ -238,38 +295,59 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             _OrderSummary(lines: cart.lines),
             const SizedBox(height: AppSpacing.lg),
             const SectionHeader(title: 'Contact'),
-            Row(children: [
-              Expanded(child: TextFormField(
-                controller: _firstNameController,
-                decoration: const InputDecoration(labelText: 'First name'),
-                validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
-              )),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(child: TextFormField(
-                controller: _lastNameController,
-                decoration: const InputDecoration(labelText: 'Last name'),
-                validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
-              )),
-            ]),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _firstNameController,
+                    decoration: const InputDecoration(labelText: 'First name'),
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? 'Required'
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: TextFormField(
+                    controller: _lastNameController,
+                    decoration: const InputDecoration(labelText: 'Last name'),
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? 'Required'
+                        : null,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
             TextFormField(
               controller: _emailController,
               decoration: const InputDecoration(labelText: 'Email'),
               keyboardType: TextInputType.emailAddress,
-              validator: (value) => (value == null || !value.contains('@')) ? 'Enter a valid email' : null,
+              validator: (value) => (value == null || !value.contains('@'))
+                  ? 'Enter a valid email'
+                  : null,
             ),
             const SizedBox(height: AppSpacing.md),
             TextFormField(
               controller: _phoneController,
-              decoration: const InputDecoration(labelText: 'Phone (e.g. +254...)'),
+              decoration: const InputDecoration(
+                labelText: 'Phone (e.g. +254...)',
+              ),
               keyboardType: TextInputType.phone,
-              validator: (value) => (value == null || value.trim().length < 9) ? 'Enter a valid phone number' : null,
+              validator: (value) => (value == null || value.trim().length < 9)
+                  ? 'Enter a valid phone number'
+                  : null,
             ),
             const SizedBox(height: AppSpacing.lg),
             const SectionHeader(title: 'Delivery'),
             TextFormField(
               controller: _addressController,
-              decoration: const InputDecoration(labelText: 'Delivery address (optional -- leave blank to collect at the shop)'),
+              decoration: const InputDecoration(
+                labelText:
+                    'Delivery address (optional -- leave blank to collect at the shop)',
+              ),
             ),
             if (context.watch<CustomerAuthProvider>().customer == null) ...[
               const SizedBox(height: AppSpacing.md),
@@ -277,7 +355,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 contentPadding: EdgeInsets.zero,
                 value: _createAccount,
                 title: const Text('Create an account with these details'),
-                onChanged: (value) => setState(() => _createAccount = value ?? false),
+                onChanged: (value) =>
+                    setState(() => _createAccount = value ?? false),
               ),
               if (_createAccount)
                 TextFormField(
@@ -286,7 +365,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   obscureText: true,
                   validator: (value) {
                     if (!_createAccount) return null;
-                    return (value == null || value.length < 8) ? 'At least 8 characters' : null;
+                    return (value == null || value.length < 8)
+                        ? 'At least 8 characters'
+                        : null;
                   },
                 ),
             ],
@@ -303,7 +384,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
         decoration: const BoxDecoration(
           color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.line, width: AppSpacing.hairline)),
+          border: Border(
+            top: BorderSide(color: AppColors.line, width: AppSpacing.hairline),
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -312,18 +395,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Total', style: Theme.of(context).textTheme.titleMedium),
-                Text(formatKes(cart.subtotal), style: Theme.of(context).textTheme.titleLarge?.copyWith(color: AppColors.royal)),
+                Text(
+                  formatKes(cart.subtotal),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(color: AppColors.royal),
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: (_submitting || _onlineAvailable == false || cart.lines.isEmpty)
+                onPressed:
+                    (_submitting ||
+                        _onlineAvailable == false ||
+                        cart.lines.isEmpty)
                     ? null
                     : () => _submit(cart.lines),
                 child: _submitting
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Text('PAY NOW'),
               ),
             ),
@@ -349,7 +447,9 @@ class _OrderSummary extends StatelessWidget {
     if (lines.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(border: Border.all(color: AppColors.line, width: AppSpacing.hairline)),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.line, width: AppSpacing.hairline),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -363,7 +463,8 @@ class _OrderSummary extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: lines.length,
-              separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.sm),
+              separatorBuilder: (context, index) =>
+                  const SizedBox(width: AppSpacing.sm),
               itemBuilder: (context, index) {
                 final line = lines[index];
                 return Container(
@@ -372,7 +473,11 @@ class _OrderSummary extends StatelessWidget {
                   color: AppColors.de050,
                   child: line.imageUrl != null
                       ? Image.network(line.imageUrl!, fit: BoxFit.cover)
-                      : const Icon(Icons.broken_image_outlined, size: 18, color: AppColors.muted),
+                      : const Icon(
+                          Icons.broken_image_outlined,
+                          size: 18,
+                          color: AppColors.muted,
+                        ),
                 );
               },
             ),

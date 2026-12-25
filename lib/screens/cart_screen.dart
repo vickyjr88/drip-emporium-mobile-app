@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/api_config.dart';
 import '../models/cart_line.dart';
 import '../providers/cart_provider.dart';
+import '../services/analytics_navigator.dart';
+import '../services/analytics_service.dart';
 import '../services/cart_lead_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -32,7 +34,10 @@ class CartScreen extends StatelessWidget {
     final cart = context.watch<CartProvider>();
 
     if (!cart.ready) {
-      return Scaffold(appBar: AppBar(title: const Text('Your Cart')), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: AppBar(title: const Text('Your Cart')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
 
     if (cart.lines.isEmpty) {
@@ -43,7 +48,8 @@ class CartScreen extends StatelessWidget {
           title: 'Your cart is empty',
           message: 'Add products you like and they\'ll show up here.',
           actionLabel: 'Start shopping',
-          onAction: () => Navigator.of(context).popUntil((route) => route.isFirst),
+          onAction: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
         ),
       );
     }
@@ -56,7 +62,8 @@ class CartScreen extends StatelessWidget {
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
               itemCount: cart.lines.length,
-              separatorBuilder: (context, index) => const Divider(height: AppSpacing.hairline),
+              separatorBuilder: (context, index) =>
+                  const Divider(height: AppSpacing.hairline),
               itemBuilder: (context, index) {
                 final line = cart.lines[index];
                 return Dismissible(
@@ -65,12 +72,21 @@ class CartScreen extends StatelessWidget {
                   background: Container(
                     color: AppColors.danger,
                     alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    child: const Icon(Icons.delete_outline, color: Colors.white),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    child: const Icon(
+                      Icons.delete_outline,
+                      color: Colors.white,
+                    ),
                   ),
-                  confirmDismiss: (direction) => _confirmRemove(context, cart, line.variantId, line.name),
+                  confirmDismiss: (direction) =>
+                      _confirmRemove(context, cart, line),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -80,30 +96,55 @@ class CartScreen extends StatelessWidget {
                           color: AppColors.de050,
                           child: line.imageUrl != null
                               ? Image.network(line.imageUrl!, fit: BoxFit.cover)
-                              : const Icon(Icons.broken_image_outlined, color: AppColors.muted),
+                              : const Icon(
+                                  Icons.broken_image_outlined,
+                                  color: AppColors.muted,
+                                ),
                         ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(line.name, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                              Text(
+                                line.name,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
                               if (line.size.isNotEmpty)
-                                Text(line.size, style: Theme.of(context).textTheme.bodySmall),
+                                Text(
+                                  line.size,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                               const SizedBox(height: AppSpacing.xs),
                               Row(
                                 children: [
                                   _StepperButton(
                                     icon: Icons.remove,
-                                    onPressed: () => _decreaseOrConfirmRemove(context, cart, line.variantId, line.quantity, line.name),
+                                    onPressed: () => _decreaseOrConfirmRemove(
+                                      context,
+                                      cart,
+                                      line,
+                                    ),
                                   ),
                                   SizedBox(
                                     width: 32,
-                                    child: Text('${line.quantity}', textAlign: TextAlign.center),
+                                    child: Text(
+                                      '${line.quantity}',
+                                      textAlign: TextAlign.center,
+                                    ),
                                   ),
                                   _StepperButton(
                                     icon: Icons.add,
-                                    onPressed: () => cart.setQuantity(line.variantId, line.quantity + 1),
+                                    onPressed: () {
+                                      cart.setQuantity(
+                                        line.variantId,
+                                        line.quantity + 1,
+                                      );
+                                      context
+                                          .read<AnalyticsService>()
+                                          .addToCart(line, quantity: 1);
+                                    },
                                   ),
                                 ],
                               ),
@@ -112,7 +153,11 @@ class CartScreen extends StatelessWidget {
                         ),
                         Text(
                           formatKes(line.lineTotal),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.royal, fontWeight: FontWeight.w700),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.royal,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ],
                     ),
@@ -125,17 +170,27 @@ class CartScreen extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: const BoxDecoration(
               color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.line, width: AppSpacing.hairline)),
+              border: Border(
+                top: BorderSide(
+                  color: AppColors.line,
+                  width: AppSpacing.hairline,
+                ),
+              ),
             ),
             child: Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Total', style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      'Total',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     Text(
                       formatKes(cart.subtotal),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(color: AppColors.royal),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleLarge?.copyWith(color: AppColors.royal),
                     ),
                   ],
                 ),
@@ -144,7 +199,16 @@ class CartScreen extends StatelessWidget {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const CheckoutScreen()));
+                      context.read<AnalyticsService>().beginCheckout(
+                        cart.lines,
+                      );
+                      Navigator.push(
+                        context,
+                        appRoute(
+                          '/app/checkout',
+                          (_) => const CheckoutScreen(),
+                        ),
+                      );
                     },
                     child: const Text('CHECKOUT'),
                   ),
@@ -154,7 +218,10 @@ class CartScreen extends StatelessWidget {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () => buyCartViaWhatsApp(context, cart.lines),
-                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.go, side: const BorderSide(color: AppColors.go)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.go,
+                      side: const BorderSide(color: AppColors.go),
+                    ),
                     icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
                     label: const Text('BUY VIA WHATSAPP'),
                   ),
@@ -167,27 +234,47 @@ class CartScreen extends StatelessWidget {
     );
   }
 
-  void _decreaseOrConfirmRemove(BuildContext context, CartProvider cart, String variantId, int quantity, String name) {
-    if (quantity > 1) {
-      cart.setQuantity(variantId, quantity - 1);
+  void _decreaseOrConfirmRemove(
+    BuildContext context,
+    CartProvider cart,
+    CartLine line,
+  ) {
+    if (line.quantity > 1) {
+      cart.setQuantity(line.variantId, line.quantity - 1);
+      context.read<AnalyticsService>().removeFromCart(line, quantity: 1);
       return;
     }
-    _confirmRemove(context, cart, variantId, name);
+    _confirmRemove(context, cart, line);
   }
 
-  Future<bool> _confirmRemove(BuildContext context, CartProvider cart, String variantId, String name) async {
+  Future<bool> _confirmRemove(
+    BuildContext context,
+    CartProvider cart,
+    CartLine line,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove item?'),
-        content: Text('Remove $name from your cart?'),
+        content: Text('Remove ${line.name} from your cart?'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('CANCEL')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('REMOVE')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('CANCEL'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('REMOVE'),
+          ),
         ],
       ),
     );
-    if (confirmed == true) cart.remove(variantId);
+    if (confirmed == true) {
+      if (context.mounted) {
+        context.read<AnalyticsService>().removeFromCart(line);
+      }
+      cart.remove(line.variantId);
+    }
     return confirmed ?? false;
   }
 }
@@ -206,7 +293,9 @@ class _StepperButton extends StatelessWidget {
         width: 28,
         height: 28,
         alignment: Alignment.center,
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line, width: AppSpacing.hairline)),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.line, width: AppSpacing.hairline),
+        ),
         child: Icon(icon, size: 16, color: AppColors.royal),
       ),
     );
@@ -217,7 +306,11 @@ class _StepperButton extends StatelessWidget {
 /// records the lead via [CartLeadService.recordWhatsAppOrder] -- shared by
 /// the cart screen's own button and checkout's offline-payment notice, so
 /// both routes produce the exact same message and lead record.
-Future<void> buyCartViaWhatsApp(BuildContext context, List<CartLine> lines) async {
+Future<void> buyCartViaWhatsApp(
+  BuildContext context,
+  List<CartLine> lines, {
+  String source = 'cart',
+}) async {
   if (lines.isEmpty) return;
 
   final buffer = StringBuffer('Hello, I would like to order the following:\n');
@@ -229,20 +322,32 @@ Future<void> buyCartViaWhatsApp(BuildContext context, List<CartLine> lines) asyn
   final total = lines.fold<num>(0, (sum, line) => sum + line.lineTotal);
   buffer.writeln('Total: ${formatKes(total)}');
 
-  final whatsappUrl = 'https://wa.me/${ApiConfig.defaultWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}';
+  final whatsappUrl =
+      'https://wa.me/${ApiConfig.defaultWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}';
 
   // Fire-and-forget lead record -- must never block or fail the actual
   // WhatsApp launch below. Contact fields are left out here (name/phone/
   // email are all optional on the backend as long as at least one is
   // eventually provided elsewhere); a failure to record is swallowed since
   // a shopper's WhatsApp tap must work regardless of whether this succeeds.
-  unawaited(context.read<CartLeadService>().recordWhatsAppOrder(lines: lines).catchError((_) {}));
+  unawaited(
+    context
+        .read<CartLeadService>()
+        .recordWhatsAppOrder(lines: lines)
+        .catchError((_) {}),
+  );
+  context.read<AnalyticsService>().whatsappClick(source);
 
   if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
     await launchUrl(Uri.parse(whatsappUrl));
   } else if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not launch WhatsApp. Please ensure it is installed.'), backgroundColor: AppColors.danger),
+      const SnackBar(
+        content: Text(
+          'Could not launch WhatsApp. Please ensure it is installed.',
+        ),
+        backgroundColor: AppColors.danger,
+      ),
     );
   }
 }

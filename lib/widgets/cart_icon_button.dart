@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/cart_provider.dart';
 import '../screens/cart_screen.dart';
+import '../services/analytics_navigator.dart';
 
 /// Cart icon with a live item-count badge. Replaces the hand-rolled
 /// Stack+Positioned+red-Container badges duplicated in the home and
@@ -23,7 +24,7 @@ class CartIconButton extends StatelessWidget {
           onPressed: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const CartScreen()),
+              appRoute('/app/cart', (context) => const CartScreen()),
             );
           },
         );

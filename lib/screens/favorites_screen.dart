@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../models/favorite_product.dart';
 import '../providers/customer_auth_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../services/analytics_navigator.dart';
 import '../services/shop_repository.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -41,15 +42,26 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      final product = await context.read<ShopRepository>().fetchProduct(item.slug);
+      final product = await context.read<ShopRepository>().fetchProduct(
+        item.slug,
+      );
       if (!mounted) return;
       if (product == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('This product is no longer available.'), backgroundColor: AppColors.danger),
+          const SnackBar(
+            content: Text('This product is no longer available.'),
+            backgroundColor: AppColors.danger,
+          ),
         );
         return;
       }
-      Navigator.push(context, MaterialPageRoute(builder: (context) => ProductDetailsScreen(product: product)));
+      Navigator.push(
+        context,
+        appRoute(
+          '/app/product/${product.slug}',
+          (context) => ProductDetailsScreen(product: product),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -75,7 +87,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     ElevatedButton(
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LoginScreen())),
+                      onPressed: () => Navigator.push(
+                        context,
+                        appRoute(
+                          '/app/login',
+                          (context) => const LoginScreen(),
+                        ),
+                      ),
                       child: const Text('SIGN IN'),
                     ),
                   ],
@@ -133,11 +151,16 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                                 ? CachedNetworkImage(
                                     imageUrl: item.imageUrl!,
                                     fit: BoxFit.cover,
-                                    placeholder: (context, url) => const SkeletonBox(),
-                                    errorWidget: (context, url, error) => Container(
-                                      color: AppColors.de050,
-                                      child: const Icon(Icons.broken_image_outlined, color: AppColors.muted),
-                                    ),
+                                    placeholder: (context, url) =>
+                                        const SkeletonBox(),
+                                    errorWidget: (context, url, error) =>
+                                        Container(
+                                          color: AppColors.de050,
+                                          child: const Icon(
+                                            Icons.broken_image_outlined,
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
                                   )
                                 : Container(color: AppColors.de050),
                             Positioned(
@@ -146,11 +169,17 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               child: Material(
                                 color: Colors.white.withValues(alpha: 0.9),
                                 child: InkWell(
-                                  onTap: () => context.read<FavoritesProvider>().removeFavorite(item.productId),
+                                  onTap: () => context
+                                      .read<FavoritesProvider>()
+                                      .removeFavorite(item.productId),
                                   child: const SizedBox(
                                     width: 32,
                                     height: 32,
-                                    child: Icon(Icons.favorite, size: 18, color: AppColors.danger),
+                                    child: Icon(
+                                      Icons.favorite,
+                                      size: 18,
+                                      color: AppColors.danger,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -159,20 +188,35 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.xs),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.sm,
+                          AppSpacing.sm,
+                          AppSpacing.sm,
+                          AppSpacing.xs,
+                        ),
                         child: Text(
                           item.name,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (item.priceFrom != null)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, AppSpacing.sm),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.sm,
+                            0,
+                            AppSpacing.sm,
+                            AppSpacing.sm,
+                          ),
                           child: Text(
                             formatKes(item.priceFrom!),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.royal, fontWeight: FontWeight.w700),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: AppColors.royal,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ),
                     ],

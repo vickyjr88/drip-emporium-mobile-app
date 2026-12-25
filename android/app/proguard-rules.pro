@@ -88,6 +88,8 @@
 
 # General Firebase rules (good to have if you're using other Firebase services)
 -keep class com.google.firebase.** { *; }
+-keepattributes SourceFile,LineNumberTable
+-keep public class * extends java.lang.Exception
 
 # Play Core Library rules to prevent R8 from stripping essential classes
 -keep class com.google.android.play.core.** { *; }
