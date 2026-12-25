@@ -17,6 +17,8 @@ import 'package:drip_emporium/services/cart_lead_service.dart';
 import 'package:drip_emporium/services/analytics_service.dart';
 import 'package:drip_emporium/services/analytics_navigator.dart';
 import 'package:drip_emporium/services/firebase_bootstrap.dart';
+import 'package:drip_emporium/services/link_router.dart';
+import 'package:drip_emporium/services/push_service.dart';
 import 'package:drip_emporium/providers/customer_auth_provider.dart';
 import 'package:drip_emporium/theme/app_theme.dart';
 
@@ -40,18 +42,27 @@ void main() async {
   final analytics = AnalyticsService(
     firebaseLogger: firebase.ready ? logFirebaseEvent : null,
   );
-  final messaging = firebase.messaging;
+  final productsProvider = ProductsProvider(shopRepository, analytics: analytics);
+  final linkRouter = LinkRouter(
+    shop: shopRepository,
+    products: productsProvider,
+    customerAuth: customerAuth,
+  );
+  final push = firebase.ready
+      ? PushService(
+          api: apiClient,
+          customerAuth: customerAuth,
+          onOpenLink: linkRouter.open,
+        )
+      : null;
 
   runApp(
     MultiProvider(
       // Use MultiProvider for multiple providers
       providers: [
         Provider.value(value: analytics),
-        if (messaging != null) Provider.value(value: messaging),
-        ChangeNotifierProvider(
-          create: (context) =>
-              ProductsProvider(shopRepository, analytics: analytics),
-        ),
+        Provider.value(value: linkRouter),
+        ChangeNotifierProvider.value(value: productsProvider),
         ChangeNotifierProvider(
           create: (context) => CartProvider(),
         ), // New provider
@@ -66,17 +77,18 @@ void main() async {
         Provider.value(value: cartLeadService),
         Provider.value(value: customerApi),
       ],
-      child: MyApp(analytics: analytics, messaging: messaging),
+      child: MyApp(analytics: analytics, linkRouter: linkRouter, push: push),
     ),
   );
 }
 
 class MyApp extends StatefulWidget {
   // Changed to StatefulWidget
-  const MyApp({super.key, this.analytics, this.messaging});
+  const MyApp({super.key, this.analytics, required this.linkRouter, this.push});
 
   final AnalyticsService? analytics;
-  final PushMessaging? messaging;
+  final LinkRouter linkRouter;
+  final PushService? push;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -95,6 +107,14 @@ class _MyAppState extends State<MyApp> {
       _analyticsObserver = AnalyticsNavigatorObserver(analytics);
     }
     _initAppLinks();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.linkRouter.markReady();
+      // After the first frame, so the permission prompt has a screen behind it.
+      final push = widget.push;
+      if (push != null) {
+        push.init().catchError((Object error) => debugPrint('push: start failed ($error)'));
+      }
+    });
   }
 
   @override
@@ -127,15 +147,12 @@ class _MyAppState extends State<MyApp> {
     );
   }
 
-  /// Payment completion no longer arrives via a custom URI scheme --
-  /// Paystack's callback goes to a real web page
-  /// (dripemporium.store/checkout/complete), which PaymentWebViewScreen
-  /// intercepts directly inside the checkout flow instead. This handler is
-  /// kept as the place future product deep links (dripemporium.store/shop/:slug)
-  /// would be wired in, per the migration plan -- app_links itself stays a
-  /// dependency for that reason, just not for payment anymore.
+  /// Android App Links for dripemporium.store/shop pages (and www), plus
+  /// the old `dripemporium://` scheme, which is kept registered but needs
+  /// no handling: Paystack's checkout completion is caught inside the
+  /// payment WebView (PaymentWebViewScreen). See deep_links.dart.
   void _handleDeepLink(String link) {
-    // No routes recognised yet.
+    unawaited(widget.linkRouter.open(link));
   }
 
   @override
@@ -145,7 +162,7 @@ class _MyAppState extends State<MyApp> {
       title: 'Drip Emporium',
       theme: AppTheme.light,
       themeMode: ThemeMode.light,
-      scaffoldMessengerKey: widget.messaging?.messengerKey,
+      navigatorKey: widget.linkRouter.navigatorKey,
       navigatorObservers: [if (observer != null) observer],
       home: const BottomNavBarScreen(),
     );

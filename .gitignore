@@ -54,3 +54,9 @@ gpt-training-data.json
 grpc.zip
 grpc.xcframework/
 temp_project/
+# Firebase client config (project drip-emporium-store). Kept out of git with every other key; regenerate with
+# `flutterfire configure --project=drip-emporium-store` or copy them from the release machine. Builds need all three.
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+lib/firebase_options.dart

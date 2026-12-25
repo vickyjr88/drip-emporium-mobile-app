@@ -1,7 +1,9 @@
-Enhanced shopping experience 11 (1.0.0)
+Notifications and links 12 (1.0.1)
 
 What's new:
 
+• Get notified about new arrivals, offers and your order: paid, packed, on its way and delivered
+• Drip Emporium links open straight in the app: products, categories and brands
 • Clearer labeling for products available to order in
 • Can't find your size? Type it in on the product page and we'll help you get it via WhatsApp
 • Small bug fixes and improvements

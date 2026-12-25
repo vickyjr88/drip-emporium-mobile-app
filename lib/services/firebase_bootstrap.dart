@@ -3,10 +3,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 
 import '../firebase_options.dart';
 import 'analytics_service.dart';
+import 'push_service.dart';
 
 /// Handles a message while the app is in the background or terminated.
 ///
@@ -15,32 +15,18 @@ import 'analytics_service.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-}
-
-/// In-app surface for a push that arrives while the shopper is in the app.
-class PushMessaging {
-  final messengerKey = GlobalKey<ScaffoldMessengerState>();
-  String? token;
-
-  void showForeground(RemoteMessage message) {
-    final notification = message.notification;
-    final text = [
-      notification?.title,
-      notification?.body,
-    ].whereType<String>().where((part) => part.isNotEmpty).join('\n');
-    if (text.isEmpty) return;
-    messengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
-  }
+  await showBackgroundPush(message);
 }
 
 class FirebaseStartup {
-  const FirebaseStartup({required this.ready, this.messaging});
+  const FirebaseStartup({required this.ready});
 
+  /// Whether Firebase started; push and Firebase Analytics need it.
   final bool ready;
-  final PushMessaging? messaging;
 }
 
-/// Starts Firebase, Crashlytics, and Cloud Messaging.
+/// Starts Firebase and Crashlytics, and hands background pushes to
+/// [showBackgroundPush]. Permission, tokens and taps are PushService's.
 ///
 /// A failure here must not stop the shop from opening. Analytics events
 /// still go to measurement id `G-0K7239BRD6` through [AnalyticsService].
@@ -61,13 +47,13 @@ Future<FirebaseStartup> startFirebase() async {
   }
 
   await _startCrashlytics();
-  final messaging = await _startMessaging();
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
   await FirebaseAnalytics.instance.setUserProperty(
     name: 'app_channel',
     value: 'mobile',
   );
-  return FirebaseStartup(ready: true, messaging: messaging);
+  return const FirebaseStartup(ready: true);
 }
 
 Future<void> _startCrashlytics() async {
@@ -84,26 +70,6 @@ Future<void> _startCrashlytics() async {
     FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
     return previousPlatform?.call(error, stack) ?? true;
   };
-}
-
-Future<PushMessaging> _startMessaging() async {
-  final messaging = FirebaseMessaging.instance;
-  final push = PushMessaging();
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  await messaging.setForegroundNotificationPresentationOptions(
-    alert: true,
-    badge: true,
-    sound: true,
-  );
-  await messaging.requestPermission(alert: true, badge: true, sound: true);
-  messaging.onRegistered.listen((id) => push.token = id);
-  try {
-    await messaging.register();
-  } catch (error) {
-    debugPrint('FCM registration was not issued: $error');
-  }
-  FirebaseMessaging.onMessage.listen(push.showForeground);
-  return push;
 }
 
 /// Forwards a shop event into Firebase Analytics.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/api_config.dart';
 import '../providers/cart_provider.dart';
 import '../services/analytics_service.dart';
+import '../services/link_router.dart';
 import '../theme/app_colors.dart';
 import 'cart_screen.dart';
 import 'favorites_screen.dart';
@@ -35,10 +37,28 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     ('Account', '/app/account'),
   ];
 
+  StreamSubscription<AppTab>? _tabRequests;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _logTab(0));
+    // A link or push can ask for a tab (a category opens Home, an order
+    // update for a signed-out customer opens Account). Absent in tests
+    // that build this screen on its own.
+    try {
+      _tabRequests = context.read<LinkRouter>().tabRequests.listen(
+        (tab) { if (mounted) _onItemTapped(tab.index); },
+      );
+    } on ProviderNotFoundException {
+      _tabRequests = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabRequests?.cancel();
+    super.dispose();
   }
 
   void _onItemTapped(int index) {

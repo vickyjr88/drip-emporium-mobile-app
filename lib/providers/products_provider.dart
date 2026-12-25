@@ -4,6 +4,7 @@ import '../models/product.dart';
 import '../models/shop_category.dart';
 import '../services/analytics_service.dart';
 import '../services/shop_repository.dart';
+import '../services/deep_links.dart';
 
 /// The product grid's state, rewritten against the real API.
 ///
@@ -29,6 +30,8 @@ class ProductsProvider with ChangeNotifier {
   /// the last fetch succeeded (whether or not it returned any products).
   String? _error;
   String? _selectedCategory; // null = all
+  /// A brand from a `/shop/brand/<slug>` link, shown as a removable chip.
+  String? _brand;
   String _search = '';
   bool _featuredOnly = false;
 
@@ -43,6 +46,7 @@ class ProductsProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
   String? get selectedCategory => _selectedCategory;
+  String? get brand => _brand;
   String get search => _search;
   bool get featuredOnly => _featuredOnly;
 
@@ -71,6 +75,7 @@ class ProductsProvider with ChangeNotifier {
           ? await _repository.fetchFeatured(limit: 50)
           : await _repository.fetchProducts(
               category: _selectedCategory,
+              brand: _brand,
               search: _search.isEmpty ? null : _search,
             );
       if (requestId != _requestId) return; // superseded by a newer request
@@ -104,6 +109,7 @@ class ProductsProvider with ChangeNotifier {
     // category (no filter selected yet) so a bookmark/deep link to it is
     // unambiguous -- mirrors the web storefront's resolveShopCategory().
     _selectedCategory = slug == 'all' ? null : slug;
+    _brand = null;
     // Featured has no category filter server-side -- picking a real category
     // means leaving the featured rail.
     _featuredOnly = false;
@@ -116,7 +122,29 @@ class ProductsProvider with ChangeNotifier {
   void setFeaturedOnly(bool value) {
     _featuredOnly = value;
     _selectedCategory = null;
+    _brand = null;
     unawaited(_fetchProducts());
+  }
+
+  /// Filters to one brand. Null clears it.
+  void setBrand(String? name) {
+    _brand = (name == null || name.trim().isEmpty) ? null : name.trim();
+    _selectedCategory = null;
+    _featuredOnly = false;
+    unawaited(_fetchProducts());
+  }
+
+  /// For a `/shop/brand/<slug>` link: finds the brand whose name slugifies to
+  /// [slug], as the store does. If none matches, searches the slug's words.
+  Future<void> setBrandBySlug(String slug) async {
+    final filters = await _repository.fetchFilters();
+    final match = filters.brands.where((b) => slugify(b) == slug).firstOrNull;
+    if (match != null) {
+      setBrand(match);
+    } else {
+      setBrand(null);
+      setSearch(slug.replaceAll('-', ' '));
+    }
   }
 
   @override

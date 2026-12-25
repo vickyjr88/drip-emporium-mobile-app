@@ -26,12 +26,26 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep link intent filter for Paystack callbacks -->
-            <intent-filter android:autoVerify="true">
+            <!-- The dripemporium:// scheme, kept from the Paystack integration. -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dripemporium" />
+            </intent-filter>
+            <!-- Android App Links: shop pages on the store open in the app.
+                 Verified against https://<host>/.well-known/assetlinks.json,
+                 which lists this app's signing certificates. Only /shop is
+                 claimed; every other page stays in the browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="dripemporium.store" />
+                <data android:host="www.dripemporium.store" />
+                <data android:path="/shop" />
+                <data android:pathPrefix="/shop/" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
@@ -42,6 +56,12 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="drip_emporium_default" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_drip" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/drip_notification" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

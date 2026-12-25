@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accent behind the small push icon in the notification shade. -->
+    <color name="drip_notification">#111111</color>
+</resources>

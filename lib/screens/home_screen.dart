@@ -132,12 +132,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Row(
                       children: [
+                        if (products.brand != null)
+                          Padding(
+                            padding: const EdgeInsets.only(right: AppSpacing.xs),
+                            child: InputChip(
+                              label: Text(products.brand!),
+                              selected: true,
+                              // InputChip keeps the unselected label colour; the
+                              // selected background is dark, so match ChoiceChip.
+                              labelStyle: Theme.of(context).chipTheme.secondaryLabelStyle,
+                              deleteIconColor: AppColors.surface,
+                              onDeleted: () => products.setBrand(null),
+                            ),
+                          ),
                         Padding(
                           padding: const EdgeInsets.only(right: AppSpacing.xs),
                           child: ChoiceChip(
                             label: const Text('All'),
                             selected:
                                 products.selectedCategory == null &&
+                                products.brand == null &&
                                 !products.featuredOnly,
                             onSelected: (selected) {
                               if (selected) products.setCategory(null);
